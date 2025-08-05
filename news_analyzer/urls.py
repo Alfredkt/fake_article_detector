@@ -14,4 +14,5 @@ urlpatterns = [
     path('article/<int:article_id>/', views.article_detail, name='article_detail'),
     path('feedback/submit/', views.submit_feedback, name='submit_feedback'),
     path('feedback/', views.feedback_dashboard, name='feedback_dashboard'),
+
 ] 

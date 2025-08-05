@@ -128,7 +128,7 @@ dmypy.json
 # Pyre type checker
 .pyre/
 
-# Django specific
+# Django
 *.log
 local_settings.py
 db.sqlite3
@@ -138,41 +138,37 @@ db.sqlite3-journal
 media/
 
 # Static files
-staticfiles/
+static/
 
 # Environment variables
 .env
-.env.local
-.env.production
 
-# API keys and sensitive config
-config_local.py
-secrets.json
-
-# IDE files
+# IDE
 .vscode/
 .idea/
 *.swp
 *.swo
-*~
 
-# OS generated files
+# OS
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
 Thumbs.db
 
-# Model files (can be large)
-models/*.pkl
-models/*.joblib
+# Project specific
+data/*.csv
+*.pkl
+*.pickle
+models/
+__pycache__/
+*.pyc
+
+# Database
+*.db
+*.sqlite3
+
+# Logs
+logs/
+*.log
 
 # Temporary files
 *.tmp
-*.temp
-
-# Backup files
-*.bak
-*.backup 
+*.temp 

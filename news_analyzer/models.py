@@ -19,6 +19,8 @@ class NewsArticle(models.Model):
     def __str__(self):
         return f"{self.title[:50]}... ({'Fake' if self.is_fake else 'Real' if self.is_fake is False else 'Unknown'})"
 
+
+
 class TrainingData(models.Model):
     """Model to store training data for the ML model"""
     title = models.CharField(max_length=500)

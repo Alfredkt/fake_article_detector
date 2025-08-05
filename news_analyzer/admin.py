@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import NewsArticle, TrainingData, ModelPerformance, ModelFile
+from .models import NewsArticle, TrainingData, ModelPerformance, ModelFile, AnalysisFeedback
 
 @admin.register(NewsArticle)
 class NewsArticleAdmin(admin.ModelAdmin):
@@ -77,6 +77,26 @@ class ModelFileAdmin(admin.ModelAdmin):
             'classes': ('collapse',)
         }),
     )
+
+@admin.register(AnalysisFeedback)
+class AnalysisFeedbackAdmin(admin.ModelAdmin):
+    list_display = ('article', 'user_correction', 'created_at')
+    list_filter = ('user_correction', 'created_at')
+    search_fields = ('article__title', 'feedback_comment')
+    readonly_fields = ('created_at',)
+    list_per_page = 20
+    
+    fieldsets = (
+        ('Feedback Information', {
+            'fields': ('article', 'user_correction', 'feedback_comment')
+        }),
+        ('Timestamps', {
+            'fields': ('created_at',),
+            'classes': ('collapse',)
+        }),
+    )
+
+
 
 # Customize admin site
 admin.site.site_header = "Fake News Detector Admin"
