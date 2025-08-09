@@ -18,6 +18,7 @@ import re
 
 from .models import NewsArticle, TrainingData, ModelPerformance, ModelFile, AnalysisFeedback
 from .services import NewsAPIService
+from .enhanced_analysis import EnhancedAnalysisService
 
 def home(request):
     """Home page with article analysis form"""
@@ -184,10 +185,10 @@ def _combine_analysis_results(ml_result, fact_check_analysis):
     
     if fact_check_verdict == 'likely_real' and final_result['is_fake']:
         # Fact-checking suggests real, but ML says fake - reduce confidence
-        final_result['confidence'] = max(0.3, final_result['confidence'] - 0.2)
+        final_result['confidence'] = max(0.2, final_result['confidence'] - 0.2)
     elif fact_check_verdict == 'likely_fake' and not final_result['is_fake']:
         # Fact-checking suggests fake, but ML says real - reduce confidence
-        final_result['confidence'] = max(0.3, final_result['confidence'] - 0.2)
+        final_result['confidence'] = max(0.2, final_result['confidence'] - 0.2)
     elif fact_check_verdict == 'likely_real' and not final_result['is_fake']:
         # Both suggest real - increase confidence
         final_result['confidence'] = min(0.95, final_result['confidence'] + 0.1)
@@ -195,12 +196,11 @@ def _combine_analysis_results(ml_result, fact_check_analysis):
         # Both suggest fake - increase confidence
         final_result['confidence'] = min(0.95, final_result['confidence'] + 0.1)
     
-    # Apply the new threshold: confidence > 0.4 = real
-    if final_result['confidence'] > 0.4:
+    # Apply the new threshold: confidence > 0.45 = real, < 0.45 = likely fake
+    if final_result['confidence'] > 0.45:
         final_result['is_fake'] = False
-    elif final_result['confidence'] < 0.3:
-        final_result['is_fake'] = True
-    # If confidence is between 0.3 and 0.4, keep the original ML result
+    else:
+        final_result['is_fake'] = True  # Below 45% confidence = likely fake
     
     return final_result
 
@@ -225,6 +225,14 @@ def _build_comprehensive_explanation(ml_result, fact_check_analysis, article_inf
             if fake_indicators > 0 or credible_indicators > 0:
                 explanation_parts.append(f"Content analysis: Found {fake_indicators} potential fake news indicators and {credible_indicators} credible indicators")
         
+        # Google Fact Check API results
+        fact_check_claims = fact_check_analysis.get('fact_check_claims', [])
+        if fact_check_claims:
+            verified_claims = sum(1 for claim in fact_check_claims if 'true' in claim.get('rating', '').lower())
+            false_claims = sum(1 for claim in fact_check_claims if any(word in claim.get('rating', '').lower() for word in ['false', 'fake', 'hoax']))
+            if verified_claims > 0 or false_claims > 0:
+                explanation_parts.append(f"Google Fact Check: Found {verified_claims} verified claims and {false_claims} false claims")
+        
         fact_check_verdict = fact_check_analysis.get('overall_verdict', 'unknown')
         if fact_check_verdict != 'unknown':
             explanation_parts.append(f"Fact-checking verdict: {fact_check_verdict.replace('_', ' ').title()}")
@@ -237,54 +245,20 @@ def _build_comprehensive_explanation(ml_result, fact_check_analysis, article_inf
     return ". ".join(explanation_parts) if explanation_parts else "Analysis completed using multiple methods."
 
 def analyze_text_with_model(text):
-    """Analyze text using the trained model"""
+    """Analyze text using the enhanced model with logical reasoning"""
     try:
-        # Try to load the latest trained model
-        latest_model_file = ModelFile.objects.filter(is_active=True).order_by('-created_at').first()
+        # Use enhanced analysis service
+        enhanced_service = EnhancedAnalysisService()
+        result = enhanced_service.analyze_with_enhanced_model(text)
         
-        if latest_model_file and os.path.exists(latest_model_file.file_path):
-            # Load the trained model and vectorizer
-            model_dir = os.path.dirname(latest_model_file.file_path)
-            model_files = [f for f in os.listdir(model_dir) if f.endswith('.pkl')]
-            
-            # Find the corresponding vectorizer file
-            vectorizer_file = None
-            for file in model_files:
-                if file.startswith('vectorizer_') and file.replace('vectorizer_', 'fake_news_model_') in model_files:
-                    vectorizer_file = os.path.join(model_dir, file)
-                    break
-            
-            if vectorizer_file and os.path.exists(vectorizer_file):
-                # Load model and vectorizer
-                with open(latest_model_file.file_path, 'rb') as f:
-                    model = pickle.load(f)
-                
-                with open(vectorizer_file, 'rb') as f:
-                    vectorizer = pickle.load(f)
-                
-                # Vectorize the input text
-                text_vector = vectorizer.transform([text])
-                
-                # Make prediction
-                prediction = model.predict(text_vector)[0]
-                confidence = model.predict_proba(text_vector)[0]
-                
-                is_fake = bool(prediction)
-                confidence_score = max(confidence)  # Get the higher confidence score
-                
-                explanation = f"ML model prediction with {confidence_score:.2%} confidence."
-                
-                return {
-                    'is_fake': is_fake,
-                    'confidence': confidence_score,
-                    'explanation': explanation
-                }
+        if result:
+            return result
         
-        # Fallback to rule-based analysis if no trained model exists
+        # Fallback to rule-based analysis if enhanced analysis fails
         return analyze_text_with_rules(text)
         
     except Exception as e:
-        print(f"Error in ML analysis: {e}")
+        print(f"Error in enhanced analysis: {e}")
         # Fallback to rule-based analysis
         return analyze_text_with_rules(text)
 
@@ -328,12 +302,11 @@ def analyze_text_with_rules(text):
         confidence = max(fake_score, real_score) / total_indicators
         is_fake = fake_score > real_score
     
-    # Apply new threshold: confidence > 0.4 = real
-    if confidence > 0.4:
+    # Apply new threshold: confidence > 0.45 = real, < 0.45 = likely fake
+    if confidence > 0.45:
         is_fake = False
-    elif confidence < 0.3:
-        is_fake = True
-    # If confidence is between 0.3 and 0.4, keep the original result
+    else:
+        is_fake = True  # Below 45% confidence = likely fake
     
     explanation = f"Rule-based analysis: Found {fake_score} potential fake news indicators and {real_score} credible indicators."
     

@@ -98,9 +98,8 @@ The system combines all analysis results:
 5. **Misinformation Score**: AI detection results
 
 ### Confidence Adjustment
-- **High Confidence (>0.4)**: Likely Real
-- **Low Confidence (<0.3)**: Likely Fake
-- **Medium Confidence (0.3-0.4)**: Uncertain
+- **High Confidence (>0.45)**: Likely Real
+- **Low Confidence (<0.45)**: Likely Fake
 
 ## Usage
 

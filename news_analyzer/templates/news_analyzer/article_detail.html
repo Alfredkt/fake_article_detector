@@ -70,7 +70,7 @@
                             <div class="confidence-bar mb-2">
                                 <div class="confidence-fill 
                                     {% if article.confidence_score > 0.7 %}confidence-high
-                                    {% elif article.confidence_score > 0.4 %}confidence-medium
+                                    {% elif article.confidence_score > 0.45 %}confidence-medium
                                     {% else %}confidence-low{% endif %}"
                                      style="width: {{ article.confidence_score|floatformat:0 }}%;">
                                 </div>

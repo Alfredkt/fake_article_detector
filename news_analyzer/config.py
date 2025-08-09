@@ -28,8 +28,8 @@ MIN_CONTENT_LENGTH = 200  # Minimum content length to consider valid
 MAX_EXTRACTION_ATTEMPTS = 4  # Number of extraction methods to try
 
 # Confidence thresholds
-HIGH_CONFIDENCE_THRESHOLD = 0.4  # Articles with confidence > 0.4 are considered real
-LOW_CONFIDENCE_THRESHOLD = 0.3
+HIGH_CONFIDENCE_THRESHOLD = 0.45  # Articles with confidence > 0.45 are considered real
+LOW_CONFIDENCE_THRESHOLD = 0.45   # Articles with confidence < 0.45 are considered likely fake
 
 # Source reliability settings
 RELIABLE_SOURCES = [

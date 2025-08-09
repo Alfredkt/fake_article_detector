@@ -41,21 +41,10 @@
                                           placeholder="Paste the article content here..."></textarea>
                             </div>
                             
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <div class="mb-3">
-                                        <label for="source" class="form-label fw-semibold">Source (Optional)</label>
-                                        <input type="text" class="form-control" id="source" name="source"
-                                               placeholder="e.g., CNN, BBC, etc.">
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="mb-3">
-                                        <label for="url" class="form-label fw-semibold">URL (Optional)</label>
-                                        <input type="url" class="form-control" id="url" name="url"
-                                               placeholder="https://example.com/article">
-                                    </div>
-                                </div>
+                            <div class="mb-3">
+                                <label for="source" class="form-label fw-semibold">Source (Optional)</label>
+                                <input type="text" class="form-control" id="source" name="source"
+                                       placeholder="e.g., CNN, BBC, etc.">
                             </div>
                             
                             <div class="text-center">
@@ -148,6 +137,27 @@
                                 </div>
                             </div>
                         </div>
+                        
+                        <!-- Enhanced Fact-Checking Results -->
+                        <div id="factCheckResults" style="display: none;">
+                            <h5>Fact-Checking Analysis</h5>
+                            <div class="row">
+                                <div class="col-6">
+                                    <small class="text-muted">Content Analysis:</small><br>
+                                    <span id="contentAnalysis"></span>
+                                </div>
+                                <div class="col-6">
+                                    <small class="text-muted">Google Fact Check:</small><br>
+                                    <span id="googleFactCheck"></span>
+                                </div>
+                            </div>
+                            <div class="row mt-2">
+                                <div class="col-12">
+                                    <small class="text-muted">Fact-Check Claims:</small><br>
+                                    <div id="factCheckClaims" class="small"></div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 
@@ -202,7 +212,7 @@
             <div class="card-body">
                 {% if recent_articles %}
                     {% for article in recent_articles %}
-                        <div class="d-flex align-items-center mb-3">
+                        <div class="d-flex align-items-start mb-3">
                             <div class="flex-shrink-0">
                                 {% if article.is_fake %}
                                     <i class="fas fa-times-circle text-danger"></i>
@@ -214,6 +224,9 @@
                             </div>
                             <div class="flex-grow-1 ms-3">
                                 <h6 class="mb-1">{{ article.title|truncatechars:50 }}</h6>
+                                {% if article.content %}
+                                    <p class="text-muted mb-1 small">{{ article.content|truncatechars:100 }}</p>
+                                {% endif %}
                                 <small class="text-muted">{{ article.created_at|date:"M d, Y" }}</small>
                             </div>
                         </div>
@@ -280,8 +293,7 @@ $(document).ready(function() {
         const formData = {
             title: $('#title').val() || '',
             content: content,
-            source: $('#source').val(),
-            url: $('#url').val()
+            source: $('#source').val()
         };
         
         analyzeArticle(formData, '{% url "news_analyzer:analyze_article" %}');
@@ -413,6 +425,56 @@ $(document).ready(function() {
             $('#articleInfo').show();
         } else {
             $('#articleInfo').hide();
+        }
+        
+        // Display enhanced fact-checking results if available
+        if (data.analysis_details && data.analysis_details.fact_check_analysis) {
+            const factCheck = data.analysis_details.fact_check_analysis;
+            
+            // Content analysis
+            const contentAnalysis = factCheck.content_analysis || {};
+            const fakeIndicators = contentAnalysis.fake_indicators_found || 0;
+            const credibleIndicators = contentAnalysis.credible_indicators_found || 0;
+            $('#contentAnalysis').text(`${fakeIndicators} fake indicators, ${credibleIndicators} credible indicators`);
+            
+            // Google Fact Check results
+            const factCheckClaims = factCheck.fact_check_claims || [];
+            const verifiedClaims = factCheckClaims.filter(claim => 
+                claim.rating && claim.rating.toLowerCase().includes('true')
+            ).length;
+            const falseClaims = factCheckClaims.filter(claim => 
+                claim.rating && ['false', 'fake', 'hoax'].some(word => 
+                    claim.rating.toLowerCase().includes(word)
+                )
+            ).length;
+            $('#googleFactCheck').text(`${verifiedClaims} verified, ${falseClaims} false claims`);
+            
+            // Display individual fact-check claims
+            if (factCheckClaims.length > 0) {
+                let claimsHtml = '';
+                factCheckClaims.slice(0, 3).forEach(claim => {
+                    const rating = claim.rating || 'Unknown';
+                    const publisher = claim.publisher || 'Unknown';
+                    const claimText = claim.claim_text || claim.query || 'Unknown claim';
+                    const badgeClass = rating.toLowerCase().includes('true') ? 'bg-success' : 
+                                    rating.toLowerCase().includes('false') ? 'bg-danger' : 'bg-warning';
+                    
+                    claimsHtml += `
+                        <div class="mb-1">
+                            <span class="badge ${badgeClass} me-1">${rating}</span>
+                            <span class="text-muted">${publisher}:</span>
+                            <span class="small">${claimText.substring(0, 80)}...</span>
+                        </div>
+                    `;
+                });
+                $('#factCheckClaims').html(claimsHtml);
+            } else {
+                $('#factCheckClaims').text('No fact-check claims found');
+            }
+            
+            $('#factCheckResults').show();
+        } else {
+            $('#factCheckResults').hide();
         }
         
         // Set view details link
