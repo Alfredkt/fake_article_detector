@@ -22,12 +22,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-^g5x0w1i59!@*h(1852u_03jf2%#-s)39hm-@*r$(&b2!$8pe%'
+# Read from environment in production; fall back to a dev key for local use
+SECRET_KEY = os.environ.get(
+    'SECRET_KEY',
+    'django-insecure-^g5x0w1i59!@*h(1852u_03jf2%#-s)39hm-@*r$(&b2!$8pe%'
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 
 ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+
+# CSRF trusted origins (required for POST forms behind a CDN/Heroku)
+_csrf_env = os.environ.get('CSRF_TRUSTED_ORIGINS', '')
+CSRF_TRUSTED_ORIGINS = [origin for origin in _csrf_env.split(',') if origin] if _csrf_env else []
 
 
 # Application definition
@@ -55,6 +63,8 @@ MIDDLEWARE = [
 # Add whitenoise only in production
 if not DEBUG:
     MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
+    # Ensure request.is_secure() works correctly behind a proxy (e.g., Heroku)
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 ROOT_URLCONF = 'fake_news_detector_project.urls'
 
