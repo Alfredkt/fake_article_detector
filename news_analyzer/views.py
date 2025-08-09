@@ -139,8 +139,12 @@ def analyze_url(request):
             article.analyzed_at = timezone.now()
             article.save()
             
-            # Enhanced explanation including all analysis components
-            explanation = _build_comprehensive_explanation(ml_result, fact_check_analysis, article_info)
+            # Enhanced explanation including the final verdict and all analysis components
+            final_verdict_text = 'Likely Real' if final_result['is_fake'] is False else 'Likely Fake' if final_result['is_fake'] is True else 'Uncertain'
+            explanation = (
+                f"Final verdict: {final_verdict_text} (confidence {final_result['confidence']:.0%}). "
+                + _build_comprehensive_explanation(ml_result, fact_check_analysis, article_info)
+            )
             
             return JsonResponse({
                 'success': True,
@@ -184,17 +188,17 @@ def _combine_analysis_results(ml_result, fact_check_analysis):
     fact_check_verdict = fact_check_analysis.get('overall_verdict', 'unknown')
     
     if fact_check_verdict == 'likely_real' and final_result['is_fake']:
-        # Fact-checking suggests real, but ML says fake - reduce confidence
-        final_result['confidence'] = max(0.2, final_result['confidence'] - 0.2)
+        # Fact-checking suggests real, but ML says fake - move confidence toward real
+        final_result['confidence'] = min(0.95, final_result['confidence'] + 0.2)
     elif fact_check_verdict == 'likely_fake' and not final_result['is_fake']:
-        # Fact-checking suggests fake, but ML says real - reduce confidence
+        # Fact-checking suggests fake, but ML says real - move confidence toward fake
         final_result['confidence'] = max(0.2, final_result['confidence'] - 0.2)
     elif fact_check_verdict == 'likely_real' and not final_result['is_fake']:
         # Both suggest real - increase confidence
         final_result['confidence'] = min(0.95, final_result['confidence'] + 0.1)
     elif fact_check_verdict == 'likely_fake' and final_result['is_fake']:
-        # Both suggest fake - increase confidence
-        final_result['confidence'] = min(0.95, final_result['confidence'] + 0.1)
+        # Both suggest fake - decrease confidence (toward fake)
+        final_result['confidence'] = max(0.2, final_result['confidence'] - 0.1)
     
     # Apply the new threshold: confidence > 0.45 = real, < 0.45 = likely fake
     if final_result['confidence'] > 0.45:
