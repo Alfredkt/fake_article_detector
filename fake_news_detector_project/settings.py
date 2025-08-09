@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 from pathlib import Path
+from urllib.parse import urlparse
 import dj_database_url
 import os
 
@@ -33,9 +34,27 @@ DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 
 ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
-# CSRF trusted origins (required for POST forms behind a CDN/Heroku)
+# CSRF trusted origins (required for POST forms behind a CDN/Heroku/Render)
 _csrf_env = os.environ.get('CSRF_TRUSTED_ORIGINS', '')
 CSRF_TRUSTED_ORIGINS = [origin for origin in _csrf_env.split(',') if origin] if _csrf_env else []
+
+# Render-specific host/origin configuration
+render_external_hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
+if render_external_hostname and render_external_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_external_hostname)
+
+render_external_url = os.environ.get('RENDER_EXTERNAL_URL')
+if render_external_url:
+    try:
+        parsed_url = urlparse(render_external_url)
+        if parsed_url.hostname and parsed_url.hostname not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(parsed_url.hostname)
+        origin = f"{parsed_url.scheme}://{parsed_url.netloc}"
+        if origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(origin)
+    except Exception:
+        # Fail open if parsing fails; admins can supply ALLOWED_HOSTS/CSRF_TRUSTED_ORIGINS via env
+        pass
 
 
 # Application definition
